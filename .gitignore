@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+# per-seed experiment models (regenerate with: python experiments.py)
+runs/
+.vercel/

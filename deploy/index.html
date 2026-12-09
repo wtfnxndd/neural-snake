@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural Snake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f3ece2;
+    --card: #fbf7f1;
+    --ink: #1c1916;
+    --muted: #7b6d62;
+    --rust: #b34a24;
+    --rust-dark: #7f2f14;
+    --rust-soft: #f1dccf;
+    --line: #e4d7c8;
+    --faint: #d8c4b4;
+    --sans: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", Consolas, "Cascadia Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 32px 32px;
+    background-position: -1px -1px;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1560px; margin: 0 auto; padding: 32px 24px 40px; position: relative; overflow: hidden; }
+  .asterisk {
+    position: absolute; right: -40px; top: -30px; width: 260px; height: 260px; pointer-events: none;
+    color: var(--rust); opacity: 0.12;
+  }
+  .eyebrow {
+    font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--rust); margin: 0 0 10px;
+  }
+  h1 { font-size: clamp(36px, 5vw, 60px); line-height: 1; letter-spacing: -0.035em; font-weight: 800; margin: 0; }
+  h1 span { color: var(--rust); }
+  .sub { color: var(--muted); font-size: 17px; margin: 12px 0 0; max-width: 560px; line-height: 1.4; }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; position: relative; }
+  .sprites { display: flex; gap: 14px; align-items: end; }
+  .sprites canvas { image-rendering: pixelated; }
+
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs {
+    display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 5px;
+    box-shadow: 0 1px 0 #fff inset, 0 2px 6px rgba(90, 50, 20, 0.06); width: fit-content; max-width: 100%;
+  }
+  .tabs .lbl { font: 700 10.5px var(--mono); letter-spacing: 0.12em; color: var(--faint); padding: 0 6px 0 10px; text-transform: uppercase; }
+  .tabs button {
+    font: 700 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase;
+    border: 0; background: none; color: var(--muted); padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  }
+  .tabs button::before { content: "•"; margin-right: 6px; }
+  .tabs button.nodot::before { content: none; }
+  .tabs button.on { background: var(--rust-soft); color: var(--rust); }
+  .tabs button:disabled { opacity: 0.35; cursor: default; }
+  .tabs .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+  .tabs label { font: 700 12px var(--mono); letter-spacing: 0.08em; color: var(--muted); display: flex; gap: 8px; align-items: center; padding: 0 10px; text-transform: uppercase; }
+  input[type=range] { accent-color: var(--rust); width: 110px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 8px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } .asterisk { display: none; } }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 1px 0 #fff inset, 0 6px 18px rgba(90, 50, 20, 0.08);
+    padding: 16px;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
+  .card-head h2 { font: 800 15px var(--mono); margin: 0; letter-spacing: 0.02em; }
+  .card-head h2 em { font-style: normal; color: var(--rust); font-family: var(--sans); font-weight: 700; margin-left: 6px; }
+  .chip {
+    font: 800 12px var(--mono); color: var(--rust-dark); border: 1.5px solid var(--rust); border-radius: 6px;
+    padding: 3px 8px; text-align: center; line-height: 1.1; min-width: 56px;
+  }
+  .chip small { display: block; font-size: 8.5px; letter-spacing: 0.12em; font-weight: 700; color: var(--rust); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .boards { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  .boards.two { grid-template-columns: 1fr 1fr; }
+  .board { position: relative; aspect-ratio: 1; }
+  .board canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; border-radius: 8px; }
+  .board .tag {
+    position: absolute; z-index: 1; left: 10px; top: 10px; font: 800 11px var(--mono); letter-spacing: 0.1em;
+    background: var(--ink); color: var(--card); padding: 4px 8px; border-radius: 4px;
+  }
+  .board .tag.ai { background: var(--rust); }
+  .curve { position: relative; height: 110px; margin-top: 12px; display: none; }
+  .curve.show { display: block; }
+  .curve canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .netwrap { position: relative; width: 100%; height: 640px; }
+  .netwrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  @media (max-width: 960px) { .netwrap { height: 600px; } }
+  @media (max-width: 600px) { .netwrap { height: 560px; } }
+  .foot { display: flex; justify-content: space-between; margin-top: 12px; font: 600 11.5px var(--mono); color: var(--muted); letter-spacing: 0.04em; flex-wrap: wrap; gap: 8px; }
+  .foot i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; }
+  .credit { margin-top: 28px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    font: 700 12px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .credit b { color: var(--rust); font-weight: 800; }
+  .byline { font: 700 12px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); margin: 14px 0 0; }
+  .byline b { color: var(--rust); }
+  kbd { font: 700 11px var(--mono); border: 1px solid var(--faint); border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; background: #fff; color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <svg class="asterisk" viewBox="0 0 100 100" aria-hidden="true">
+    <g stroke="currentColor" stroke-width="14"><line x1="50" y1="0" x2="50" y2="100"/><line x1="7" y1="25" x2="93" y2="75"/><line x1="7" y1="75" x2="93" y2="25"/></g>
+  </svg>
+
+  <header>
+    <div>
+      <p class="eyebrow">Reinforcement learning · Q-learning · plain NumPy</p>
+      <h1>Neural <span>Snake</span></h1>
+      <p class="byline">Built by <b>Nandan</b></p>
+      <p class="sub" id="sub">A neural network learned to play from scratch. Watch every input, neuron and decision as it plays.</p>
+    </div>
+    <div class="sprites"><canvas id="spriteSnake" width="16" height="16"></canvas><canvas id="spriteApple" width="16" height="16"></canvas></div>
+  </header>
+
+  <div class="bar">
+    <div class="tabs" id="modeTabs">
+      <span class="lbl">Mode</span>
+      <button data-mode="watch">Watch AI</button>
+      <button data-mode="learn">Learn live</button>
+      <button data-mode="versus">You vs AI</button>
+      <button data-mode="replay">Best replay</button>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="tabs" id="modelTabs">
+      <span class="lbl">Sees</span>
+      <button data-m="basic">Basic · 11</button>
+      <button data-m="vision">Vision · 18</button>
+      <button data-m="grid">Grid · 60</button>
+    </div>
+    <div class="tabs" id="sizeTabs">
+      <span class="lbl">Board</span>
+      <button data-size="20">20 × 20</button>
+      <button data-size="30">30 × 30</button>
+    </div>
+    <div class="tabs">
+      <button id="pause" class="nodot">Pause</button>
+      <button id="restart" class="nodot">Restart</button>
+      <button id="turbo" class="nodot">Turbo</button>
+      <span class="sep"></span>
+      <label>Speed <input type="range" id="speed" min="2" max="80" value="25"></label>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">
+        <h2 id="gameTitle">PLAYER_1<em>Neural network</em></h2>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="boards" id="boards"></div>
+      <div class="curve" id="curveWrap"><canvas id="curve"></canvas></div>
+      <div class="foot"><span id="keys"></span><span id="boardInfo"></span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 id="netTitle">network.py</h2>
+        <div class="chip"><span id="decision">—</span><small id="decisionLbl">MOVE</small></div>
+      </div>
+      <div class="netwrap"><canvas id="net"></canvas></div>
+      <div class="foot">
+        <span><i style="background:var(--rust)"></i>strongest paths to the chosen move</span>
+        <span>darker square = more active neuron</span>
+      </div>
+    </section>
+  </div>
+  <footer class="credit"><span>Built by <b>Nandan</b></span><span>Q-learning · hand-written backprop · plain NumPy</span></footer>
+</div>
+
+<script src="weights.js"></script>
+<script>
+"use strict";
+// ================================================================ game rules (same as snake_env.py)
+const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const BASIC_NAMES = ["danger ahead", "danger right", "danger left", "going right", "going down",
+  "going left", "going up", "food left", "food right", "food up", "food down"];
+const VISION_NAMES = ["space ahead", "space right", "space left", "tail left", "tail right", "tail up", "tail down"];
+const ACTIONS = ["straight", "right", "left"];
+const GRID_R = 3;  // 7 x 7 grid of vision
+const N_INPUTS = { basic: 11, vision: 18, grid: 11 + (2 * GRID_R + 1) ** 2 };
+const key = (x, y) => x + "," + y;
+
+class Game {
+  constructor(size, inputs, foods) {
+    this.w = this.h = size; this.inputs = inputs;
+    this.foodQueue = foods ? foods.slice() : null;  // replays reuse the recorded food positions
+    this.reset();
+  }
+  reset() {
+    const cx = this.w >> 1, cy = this.h >> 1;
+    this.dir = 0;
+    this.snake = [[cx, cy], [cx - 1, cy], [cx - 2, cy]];
+    this.score = 0; this.sinceFood = 0; this.foodLog = [];
+    this.placeFood();
+  }
+  placeFood() {
+    if (this.foodQueue && this.foodQueue.length) { this.food = this.foodQueue.shift(); this.foodLog.push(this.food); return; }
+    const occ = new Set(this.snake.map(p => key(p[0], p[1])));
+    const free = [];
+    for (let x = 0; x < this.w; x++) for (let y = 0; y < this.h; y++) if (!occ.has(key(x, y))) free.push([x, y]);
+    this.food = free[Math.floor(Math.random() * free.length)];
+    this.foodLog.push(this.food);
+  }
+  outside(x, y) { return x < 0 || x >= this.w || y < 0 || y >= this.h; }
+  collides(p) {
+    if (this.outside(p[0], p[1])) return true;
+    for (let i = 0; i < this.snake.length - 1; i++) if (this.snake[i][0] === p[0] && this.snake[i][1] === p[1]) return true;
+    return false;
+  }
+  pointIn(d) { const h = this.snake[0]; return [h[0] + DIRS[d][0], h[1] + DIRS[d][1]]; }
+  freeSpace(start) {
+    if (this.collides(start)) return 0;
+    const blocked = new Set(this.snake.slice(0, -1).map(p => key(p[0], p[1])));
+    const seen = new Set([key(start[0], start[1])]); const stack = [start];
+    while (stack.length) {
+      const [x, y] = stack.pop();
+      for (const [dx, dy] of DIRS) {
+        const nx = x + dx, ny = y + dy, k = key(nx, ny);
+        if (!this.outside(nx, ny) && !blocked.has(k) && !seen.has(k)) { seen.add(k); stack.push([nx, ny]); }
+      }
+    }
+    return Math.min(1, seen.size / (this.w * this.h - blocked.size));
+  }
+  gridView() {
+    const [fx, fy] = DIRS[this.dir], [rx, ry] = DIRS[(this.dir + 1) % 4], [hx, hy] = this.snake[0];
+    const body = new Set(this.snake.slice(0, -1).map(p => key(p[0], p[1])));
+    const cells = [];
+    for (let ahead = GRID_R; ahead >= -GRID_R; ahead--) for (let side = -GRID_R; side <= GRID_R; side++) {
+      const x = hx + fx * ahead + rx * side, y = hy + fy * ahead + ry * side;
+      cells.push(+((ahead !== 0 || side !== 0) && (this.outside(x, y) || body.has(key(x, y)))));
+    }
+    return cells;
+  }
+  state() {
+    const d = this.dir, r = (d + 1) % 4, l = (d + 3) % 4;
+    const [hx, hy] = this.snake[0], [fx, fy] = this.food;
+    const s = [this.collides(this.pointIn(d)), this.collides(this.pointIn(r)), this.collides(this.pointIn(l)),
+      d === 0, d === 1, d === 2, d === 3, fx < hx, fx > hx, fy < hy, fy > hy].map(Number);
+    if (this.inputs === "vision") {
+      s.push(this.freeSpace(this.pointIn(d)), this.freeSpace(this.pointIn(r)), this.freeSpace(this.pointIn(l)));
+      const [tx, ty] = this.snake[this.snake.length - 1];
+      s.push(+(tx < hx), +(tx > hx), +(ty < hy), +(ty > hy));
+    } else if (this.inputs === "grid") s.push(...this.gridView());
+    return s;
+  }
+  step(a) {
+    if (a === 1) this.dir = (this.dir + 1) % 4; else if (a === 2) this.dir = (this.dir + 3) % 4;
+    const head = this.pointIn(this.dir);
+    this.sinceFood++;
+    if (this.collides(head) || this.sinceFood > 100 * this.snake.length) return "dead";
+    this.snake.unshift(head);
+    if (head[0] === this.food[0] && head[1] === this.food[1]) {
+      this.score++; this.sinceFood = 0;
+      if (this.snake.length === this.w * this.h) return "won";
+      this.placeFood(); return "ate";
+    }
+    this.snake.pop(); return "move";
+  }
+}
+
+// ================================================================ the network: forward, backprop and Adam (same maths as network.py)
+class Net {
+  constructor(nIn, nH = 64, nOut = 3, lr = 1e-3) {
+    this.nIn = nIn; this.nH = nH; this.nOut = nOut; this.lr = lr; this.t = 0;
+    const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+    this.W1 = Float64Array.from({ length: nIn * nH }, () => gauss() * Math.sqrt(2 / nIn));
+    this.b1 = new Float64Array(nH);
+    this.W2 = Float64Array.from({ length: nH * nOut }, () => gauss() * Math.sqrt(2 / nH));
+    this.b2 = new Float64Array(nOut);
+    this.adam = ["W1", "b1", "W2", "b2"].map(k => ({ k, m: new Float64Array(this[k].length), v: new Float64Array(this[k].length) }));
+  }
+  static fromSaved(s) {
+    const net = new Net(s.W1.length, s.b1.length, s.b2.length);
+    net.W1 = Float64Array.from(s.W1.flat()); net.b1 = Float64Array.from(s.b1);
+    net.W2 = Float64Array.from(s.W2.flat()); net.b2 = Float64Array.from(s.b2);
+    return net;
+  }
+  w1(i, j) { return this.W1[i * this.nH + j]; }
+  w2(j, k) { return this.W2[j * this.nOut + k]; }
+  forward(x) {
+    const { nH, nOut, W1, W2 } = this, h = Float64Array.from(this.b1);
+    for (let i = 0; i < x.length; i++) { const xi = x[i]; if (xi === 0) continue; const o = i * nH; for (let j = 0; j < nH; j++) h[j] += xi * W1[o + j]; }
+    for (let j = 0; j < nH; j++) if (h[j] < 0) h[j] = 0;                // ReLU
+    const q = Float64Array.from(this.b2);
+    for (let j = 0; j < nH; j++) { const hj = h[j]; if (!hj) continue; for (let k = 0; k < nOut; k++) q[k] += hj * W2[j * nOut + k]; }
+    return { h, q };
+  }
+  // one gradient step on a batch; loss = mean((Q(s,a) - y)^2)
+  train(S, A, Y) {
+    const { nH, nOut, W2 } = this, B = S.length;
+    const g = { W1: new Float64Array(this.W1.length), b1: new Float64Array(nH), W2: new Float64Array(W2.length), b2: new Float64Array(nOut) };
+    for (let b = 0; b < B; b++) {
+      const x = S[b], a = A[b], { h, q } = this.forward(x);
+      const dq = 2 * (q[a] - Y[b]) / B;                     // dL/dQ = 2(Q - y)
+      g.b2[a] += dq;
+      for (let j = 0; j < nH; j++) {
+        if (h[j] <= 0) continue;                             // ReLU gradient is 0 here
+        g.W2[j * nOut + a] += h[j] * dq;                     // dW2 = h.T @ dq
+        const dh = dq * W2[j * nOut + a];                     // dh = dq @ W2.T
+        g.b1[j] += dh;
+        for (let i = 0; i < x.length; i++) if (x[i]) g.W1[i * nH + j] += x[i] * dh;   // dW1 = x.T @ dh
+      }
+    }
+    this.t++;
+    for (const s of this.adam) {
+      const p = this[s.k], gr = g[s.k], c1 = 1 - 0.9 ** this.t, c2 = 1 - 0.999 ** this.t;
+      for (let i = 0; i < p.length; i++) {
+        s.m[i] = 0.9 * s.m[i] + 0.1 * gr[i];
+        s.v[i] = 0.999 * s.v[i] + 0.001 * gr[i] * gr[i];
+        p[i] -= this.lr * (s.m[i] / c1) / (Math.sqrt(s.v[i] / c2) + 1e-8);
+      }
+    }
+  }
+}
+function argmax(q) { let a = 0; for (let k = 1; k < q.length; k++) if (q[k] > q[a]) a = k; return a; }
+
+// ================================================================ the learner (same as train.py's Agent)
+class Learner {
+  constructor(nIn) { this.net = new Net(nIn); this.memory = []; this.games = 0; this.scores = []; this.gamma = 0.9; }
+  epsilon() { return Math.max(0, 0.8 - this.games / 100); }
+  learn(batch) {
+    const S = [], A = [], Y = [];
+    for (const [s, a, r, s2, done] of batch) {
+      const next = done ? 0 : Math.max(...this.net.forward(s2).q);
+      S.push(s); A.push(a); Y.push(r + this.gamma * next);   // y = r + gamma * max Q(s', a')
+    }
+    this.net.train(S, A, Y);
+  }
+  remember(t) {
+    if (this.memory.length >= 100000) this.memory[Math.floor(Math.random() * this.memory.length)] = t; else this.memory.push(t);
+    this.learn([t]);                                           // learn from this move straight away
+  }
+  endGame(score) {
+    this.games++; this.scores.push(score);
+    const n = Math.min(1000, this.memory.length), batch = [];
+    for (let i = 0; i < n; i++) batch.push(this.memory[Math.floor(Math.random() * this.memory.length)]);
+    this.learn(batch);                                         // replay a random batch of past moves
+  }
+}
+
+// ================================================================ palette + pixel sprites
+const C = { card: "#fbf7f1", board: "#f7f0e6", paper: "#f3ece2", ink: "#1c1916", muted: "#7b6d62",
+  rust: "#b34a24", rustDark: "#7f2f14", rustMid: "#cf6a40", rustSoft: "#f1dccf", line: "#e4d7c8", faint: "#d8c4b4",
+  you: "#3b3631", youMid: "#5d564e" };
+const SPRITES = {
+  apple: ["...gg...", "....g...", ".rrrrrr.", "rrwrrrrr", "rwrrrrrr", "rrrrrrrr", ".rrrrrr.", "..rrrr.."],
+  head:  [".dddddd.", "dddddddd", "ddwkdddd", "dddddddd", "dddddddd", "ddwkdddd", "dddddddd", ".dddddd."],
+};
+const PAL = { r: C.rust, g: "#5b7a3a", w: "#fff6ec", d: C.rustDark, k: C.ink };
+function drawSprite(ctx, rows, x, y, px, rotate, pal) {
+  pal = pal || PAL;
+  ctx.save(); ctx.translate(x + 4 * px, y + 4 * px); ctx.rotate(rotate || 0);
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const ch = rows[r][c]; if (ch === ".") continue;
+    ctx.fillStyle = pal[ch];
+    ctx.fillRect(Math.round((c - 4) * px), Math.round((r - 4) * px), Math.ceil(px), Math.ceil(px));
+  }
+  ctx.restore();
+}
+(function headerSprites() {
+  const a = document.getElementById("spriteApple"), s = document.getElementById("spriteSnake");
+  for (const cv of [a, s]) { cv.style.width = "64px"; cv.style.height = "64px"; }
+  drawSprite(a.getContext("2d"), SPRITES.apple, 0, 0, 2);
+  drawSprite(s.getContext("2d"), SPRITES.head, 0, 0, 2);
+})();
+
+// ================================================================ app state
+const SAVED = window.SNAKE_MODELS || {};
+const NETS = {}; for (const k in SAVED) NETS[k] = Net.fromSaved(SAVED[k]);
+const $ = id => document.getElementById(id);
+const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+const S = { mode: "watch", inputs: NETS.vision ? "vision" : Object.keys(NETS)[0] || "basic", size: 20,
+  paused: false, turbo: false, stepMs: 40, players: [], learner: null, stats: { best: 0, games: 0, total: 0 },
+  versus: { started: false, wins: [0, 0], rounds: 0 } };
+let bestGames = {};
+try { bestGames = JSON.parse(localStorage.getItem("neuralSnakeBest") || "{}"); } catch (e) { bestGames = {}; }
+const bestKey = () => `${S.inputs}-${S.size}`;
+
+class Player {
+  constructor(kind, label) {
+    this.kind = kind;           // "ai", "learner", "human" or "replay"
+    this.label = label;
+    this.bits = []; this.popups = []; this.deathAt = 0; this.over = false; this.lastStep = 0;
+    this.wrap = document.createElement("div"); this.wrap.className = "board";
+    if (label) { const t = document.createElement("span"); t.className = "tag" + (kind === "human" ? "" : " ai"); t.textContent = label; this.wrap.appendChild(t); }
+    this.canvas = document.createElement("canvas"); this.wrap.appendChild(this.canvas);
+    this.ctx = this.canvas.getContext("2d");
+    this.queue = [];            // human key presses waiting for the next step
+    this.newGame();
+  }
+  get net() { return this.kind === "learner" ? S.learner.net : NETS[S.inputs]; }
+  newGame() {
+    const rec = this.kind === "replay" ? bestGames[bestKey()] : null;
+    this.record = rec;
+    this.game = new Game(S.size, S.inputs, rec ? rec.foods : null);
+    this.actions = []; this.deathAt = 0; this.over = false; this.dead = null;
+    this.decide();
+  }
+  decide() {
+    if (this.kind === "human") { this.decision = null; return; }
+    const x = this.game.state(), out = this.net.forward(x);
+    let a = argmax(out.q), random = false;
+    if (this.kind === "learner" && Math.random() < S.learner.epsilon()) { a = Math.floor(Math.random() * 3); random = true; }
+    if (this.kind === "replay" && this.record) a = this.record.actions[this.actions.length] ?? a;
+    this.decision = { x, h: out.h, q: out.q, a, random };
+  }
+  humanAction() {
+    const want = this.queue.shift();
+    if (want === undefined) return 0;
+    const d = this.game.dir;
+    if (want === (d + 1) % 4) return 1;
+    if (want === (d + 3) % 4) return 2;
+    return 0;  // same direction, or trying to reverse
+  }
+  // one move; returns "dead", "won", "ate" or "move"
+  step(now, animate) {
+    const a = this.kind === "human" ? this.humanAction() : this.decision.a;
+    const s = this.decision && this.decision.x;
+    this.actions.push(a);
+    const res = this.game.step(a);
+    if (res === "ate" && animate) this.eatEffect();
+    const done = res === "dead" || res === "won";
+    if (this.kind === "learner") {
+      const r = res === "ate" ? 10 : done ? -10 : 0;
+      S.learner.remember([s, a, r, done ? s : this.game.state(), done]);
+    }
+    if (done) this.finish(now, animate); else this.decide();
+    return res;
+  }
+  eatEffect() {
+    const [hx, hy] = this.game.snake[0];
+    for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2; this.bits.push({ x: hx + .5, y: hy + .5, vx: Math.cos(an) * .09, vy: Math.sin(an) * .09, life: 1 }); }
+    this.popups.push({ x: hx + .5, y: hy, life: 1 });
+  }
+  finish(now, animate) {
+    const score = this.game.score;
+    this.dead = { snake: this.game.snake.map(p => p.slice()), score, dir: this.game.dir };
+    this.deathAt = animate ? now : now - 2000;
+    if (this.kind === "ai" || this.kind === "learner") {
+      S.stats.games++; S.stats.total += score; S.stats.best = Math.max(S.stats.best, score);
+    }
+    if (this.kind === "ai") {
+      const k = bestKey();
+      if (!bestGames[k] || score > bestGames[k].score) {
+        bestGames[k] = { score, foods: this.game.foodLog, actions: this.actions.slice() };
+        try { localStorage.setItem("neuralSnakeBest", JSON.stringify(bestGames)); } catch (e) {}
+        updateModeButtons();
+      }
+    }
+    if (this.kind === "learner") S.learner.endGame(score);
+    if (this.kind === "human" || S.mode === "versus") this.over = true;
+  }
+}
+
+// ================================================================ UI wiring
+function setChips(list) {
+  $("chips").innerHTML = list.map(([v, l]) => `<div class="chip"><span>${v}</span><small>${l}</small></div>`).join("");
+}
+function updateModeButtons() {
+  document.querySelectorAll("#modeTabs button").forEach(b => {
+    b.classList.toggle("on", b.dataset.mode === S.mode);
+    if (b.dataset.mode === "replay") b.disabled = !bestGames[bestKey()] || !NETS[S.inputs];
+    if (b.dataset.mode === "watch" || b.dataset.mode === "versus") b.disabled = !NETS[S.inputs];
+  });
+  document.querySelectorAll("#modelTabs button").forEach(b => {
+    b.classList.toggle("on", b.dataset.m === S.inputs);
+    b.disabled = S.mode !== "learn" && !NETS[b.dataset.m];
+  });
+  document.querySelectorAll("#sizeTabs button").forEach(b => b.classList.toggle("on", +b.dataset.size === S.size));
+  $("turbo").style.display = S.mode === "learn" ? "" : "none";
+  $("turbo").classList.toggle("on", S.turbo);
+}
+function start() {
+  if (S.mode !== "learn" && !NETS[S.inputs]) S.inputs = Object.keys(NETS)[0];
+  if (S.mode === "replay" && !bestGames[bestKey()]) S.mode = "watch";
+  S.stats = { best: 0, games: 0, total: 0 };
+  S.versus.done = false;
+  S.turbo = S.turbo && S.mode === "learn";
+  S.learner = S.mode === "learn" ? new Learner(N_INPUTS[S.inputs]) : null;
+  const boards = $("boards"); boards.innerHTML = "";
+  if (S.mode === "versus") {
+    S.players = [new Player("human", "YOU"), new Player("ai", "AI")];
+    S.versus.started = false;
+  } else {
+    S.players = [new Player({ watch: "ai", learn: "learner", replay: "replay" }[S.mode], S.mode === "replay" ? "BEST GAME" : null)];
+  }
+  S.players.forEach(p => boards.appendChild(p.wrap));
+  boards.classList.toggle("two", S.players.length === 2);
+  $("curveWrap").classList.toggle("show", S.mode === "learn");
+  const text = {
+    watch: ["PLAYER_1", "Trained network", "The trained network plays on its own. Watch every input, neuron and decision as it plays."],
+    learn: ["PLAYER_1", "Learning from zero", "A brand-new network with random weights learns in your browser: the same Q-learning and backprop as train.py."],
+    versus: ["YOU vs AI", "Race the network", "Steer your snake with the arrow keys. The network plays the same size board next to you."],
+    replay: ["REPLAY", "Best game so far", "The highest-scoring game the trained network has played in this browser, move for move."],
+  }[S.mode];
+  $("gameTitle").innerHTML = `${text[0]}<em>${text[1]}</em>`;
+  $("sub").textContent = text[2];
+  $("keys").innerHTML = S.mode === "versus"
+    ? "<kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> or <kbd>WASD</kbd> steer &nbsp; <kbd>R</kbd> new round"
+    : "<kbd>Space</kbd> pause &nbsp; <kbd>R</kbd> restart";
+  $("boardInfo").textContent = `${S.size} × ${S.size} board` + (S.size !== 20 ? " · trained on 20 × 20" : "");
+  $("netTitle").innerHTML = `network.py<em>${N_INPUTS[S.inputs]} → 64 → 3</em>`;
+  if (S.mode === "versus") S.stepMs = 1000 / Math.min(8, +$("speed").value);
+  else S.stepMs = 1000 / +$("speed").value;
+  updateModeButtons(); updateStats();
+}
+document.querySelectorAll("#modeTabs button").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; start(); });
+document.querySelectorAll("#modelTabs button").forEach(b => b.onclick = () => { S.inputs = b.dataset.m; start(); });
+document.querySelectorAll("#sizeTabs button").forEach(b => b.onclick = () => { S.size = +b.dataset.size; start(); });
+$("pause").onclick = () => { S.paused = !S.paused; $("pause").textContent = S.paused ? "Play" : "Pause"; };
+$("restart").onclick = () => start();
+$("turbo").onclick = () => { S.turbo = !S.turbo; updateModeButtons(); };
+$("speed").oninput = e => { S.stepMs = 1000 / (S.mode === "versus" ? Math.min(8, +e.target.value) : +e.target.value); };
+const KEY_DIRS = { ArrowRight: 0, d: 0, D: 0, ArrowDown: 1, s: 1, S: 1, ArrowLeft: 2, a: 2, A: 2, ArrowUp: 3, w: 3, W: 3 };
+addEventListener("keydown", e => {
+  if (S.mode === "versus" && e.key in KEY_DIRS) {
+    e.preventDefault();
+    const human = S.players[0];
+    if (human.queue.length < 2) human.queue.push(KEY_DIRS[e.key]);
+    if (!S.versus.started) { S.versus.started = true; S.players.forEach(p => p.lastStep = performance.now()); }
+    return;
+  }
+  if (e.code === "Space") { e.preventDefault(); $("pause").click(); }
+  if (e.key === "r" || e.key === "R") start();
+});
+
+function updateStats() {
+  const st = S.stats, p = S.players[0];
+  if (S.mode === "versus") {
+    setChips([[S.players[0].game.score, "YOU"], [S.players[1].game.score, "AI"], [`${S.versus.wins[0]}–${S.versus.wins[1]}`, "WINS"], [S.versus.rounds, "ROUNDS"]]);
+  } else if (S.mode === "learn") {
+    setChips([[p.game.score, "SCORE"], [st.best, "BEST"], [S.learner.games, "GAMES"], [S.learner.epsilon().toFixed(2), "RANDOM"]]);
+  } else if (S.mode === "replay") {
+    setChips([[p.game.score, "SCORE"], [p.record ? p.record.score : 0, "FINAL"], [p.actions.length, "MOVE"]]);
+  } else {
+    setChips([[p.game.score, "SCORE"], [st.best, "BEST"], [st.games ? (st.total / st.games).toFixed(1) : "0", "AVG"], [st.games, "GAMES"]]);
+  }
+}
+
+// ================================================================ simulation
+function tick(now) {
+  if (S.paused) return;
+  if (S.mode === "versus") return tickVersus(now);
+  const p = S.players[0];
+  if (p.deathAt) {
+    if (now - p.deathAt > (S.mode === "learn" ? 500 : 1500)) { p.newGame(); p.lastStep = now; updateStats(); }
+    return;
+  }
+  if (S.mode === "learn" && S.turbo) {
+    // train as fast as possible, drawing only once per frame
+    const t0 = performance.now();
+    while (performance.now() - t0 < 14) {
+      const res = p.step(now, false);
+      if (res === "dead" || res === "won") p.newGame();
+    }
+    p.lastStep = now; updateStats();
+    return;
+  }
+  if (now - p.lastStep < S.stepMs) return;
+  p.lastStep = now; p.step(now, true); updateStats();
+}
+function tickVersus(now) {
+  if (!S.versus.started) return;
+  let changed = false;
+  for (const p of S.players) {
+    if (p.over || now - p.lastStep < S.stepMs) continue;
+    p.lastStep = now; p.step(now, true); changed = true;
+  }
+  if (changed && S.players.every(p => p.over) && !S.versus.done) {
+    S.versus.done = true; S.versus.rounds++;
+    const [you, ai] = S.players.map(p => p.game.score);
+    if (you > ai) S.versus.wins[0]++; else if (ai > you) S.versus.wins[1]++;
+  }
+  if (changed) updateStats();
+}
+
+// ================================================================ board rendering
+function drawBoard(p, now) {
+  const cv = p.canvas, g = p.ctx, size = Math.round(cv.clientWidth * dpr());
+  if (!size) return;
+  if (cv.width !== size) { cv.width = size; cv.height = size; }
+  const game = p.game, W = game.w, cell = size / W, px = cell / 8;
+  const human = p.kind === "human";
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = C.board; g.fillRect(0, 0, size, size);
+  g.fillStyle = "rgba(179,74,36,0.035)";
+  for (let x = 0; x < W; x++) for (let y = 0; y < W; y++) if ((x + y) % 2 === 0) g.fillRect(x * cell, y * cell, cell, cell);
+  g.fillStyle = C.line;
+  for (let i = 1; i < W; i++) { g.fillRect(Math.round(i * cell), 0, 1, size); g.fillRect(0, Math.round(i * cell), size, 1); }
+
+  if (game.food && !p.deathAt) {
+    const bob = Math.floor(now / 300) % 2 ? -px : 0;
+    drawSprite(g, SPRITES.apple, game.food[0] * cell, game.food[1] * cell + bob, px);
+  }
+  const snake = p.deathAt ? p.dead.snake : game.snake;
+  const since = now - p.deathAt;
+  const visible = !p.deathAt || (since < 900 && Math.floor(since / 150) % 2 === 0) || (p.over && since >= 900);
+  if (snake.length && visible) {
+    const c1 = human ? C.you : C.rust, c2 = human ? C.youMid : C.rustMid;
+    for (let i = snake.length - 1; i >= 1; i--) {
+      const [x, y] = snake[i], inset = px * (i === snake.length - 1 ? 2 : 1);
+      g.fillStyle = i % 2 ? c1 : c2;
+      g.fillRect(x * cell + inset, y * cell + inset, cell - 2 * inset, cell - 2 * inset);
+      g.fillStyle = "rgba(255,246,236,0.45)"; g.fillRect(x * cell + inset + px, y * cell + inset + px, px, px);
+      const [nx, ny] = snake[i - 1];
+      g.fillStyle = i % 2 ? c1 : c2;
+      if (nx !== x) g.fillRect(Math.min(x, nx) * cell + cell - inset, y * cell + 2 * px, 2 * inset, cell - 4 * px);
+      if (ny !== y) g.fillRect(x * cell + 2 * px, Math.min(y, ny) * cell + cell - inset, cell - 4 * px, 2 * inset);
+    }
+    const dir = p.deathAt ? p.dead.dir : game.dir;
+    drawSprite(g, SPRITES.head, snake[0][0] * cell, snake[0][1] * cell, px, [0, Math.PI / 2, Math.PI, -Math.PI / 2][dir],
+      human ? { ...PAL, d: C.ink } : PAL);
+  }
+  p.bits = p.bits.filter(b => (b.life -= 0.05) > 0);
+  for (const b of p.bits) {
+    b.x += b.vx; b.y += b.vy;
+    g.fillStyle = b.life > 0.5 ? C.rust : C.rustMid;
+    const s = Math.ceil(px * 1.5);
+    g.fillRect(Math.round(b.x * cell / px) * px, Math.round(b.y * cell / px) * px, s, s);
+  }
+  p.popups = p.popups.filter(q => (q.life -= 0.025) > 0);
+  g.font = `800 ${Math.round(cell * 0.62)}px JetBrains Mono, Consolas, monospace`; g.textAlign = "center";
+  for (const q of p.popups) { g.globalAlpha = Math.min(1, q.life * 2); g.fillStyle = C.rustDark; g.fillText("+1", q.x * cell, (q.y - (1 - q.life) * 1.4) * cell); }
+  g.globalAlpha = 1;
+  g.fillStyle = "rgba(28,25,22,0.035)";
+  for (let y = 0; y < size; y += Math.max(3, Math.round(px * 1.5))) g.fillRect(0, y, size, 1);
+
+  // cards over the board
+  if (S.mode === "versus" && !S.versus.started && human) card(g, size, "PRESS AN ARROW KEY", "to start the race");
+  else if (p.deathAt && since > 900) {
+    let sub = `${p.dead.score} APPLES`;
+    if (S.mode === "versus" && S.versus.done) {
+      const [you, ai] = S.players.map(q => q.game.score);
+      const won = human ? you > ai : ai > you;
+      sub = `${p.dead.score} APPLES · ${you === ai ? "DRAW" : won ? "WINNER" : "BEATEN"}`;
+    }
+    card(g, size, "GAME OVER", sub + (S.mode === "versus" && S.versus.done && human ? " · R TO REPLAY" : ""));
+  }
+}
+function card(g, size, title, sub) {
+  const w = size * 0.7, h = size * 0.22, x = (size - w) / 2, y = (size - h) / 2, u = size / 40;
+  g.fillStyle = "rgba(28,25,22,0.15)"; g.fillRect(x + u * 0.5, y + u * 0.5, w, h);
+  g.fillStyle = C.card; g.fillRect(x, y, w, h);
+  g.strokeStyle = C.rust; g.lineWidth = Math.max(2, u * 0.25); g.strokeRect(x, y, w, h);
+  g.textAlign = "center";
+  g.fillStyle = C.rust; g.font = `800 ${Math.round(Math.min(size * 0.06, w / title.length * 1.5))}px JetBrains Mono, Consolas, monospace`;
+  g.fillText(title, size / 2, y + h * 0.45);
+  g.fillStyle = C.ink; g.font = `700 ${Math.round(Math.min(size * 0.03, w / sub.length * 1.6))}px JetBrains Mono, Consolas, monospace`;
+  g.fillText(sub, size / 2, y + h * 0.75);
+}
+
+// learning curve under the board in "Learn live"
+function drawCurve() {
+  if (S.mode !== "learn") return;
+  const cv = $("curve"), g = cv.getContext("2d"), r = dpr();
+  const w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = C.board; g.fillRect(0, 0, w, h);
+  const sc = S.learner.scores, n = Math.max(100, sc.length), top = Math.max(10, ...sc);
+  const left = 34 * r, bw = (w - left - 8 * r) / n;
+  g.fillStyle = C.line;
+  for (let k = 0; k <= top; k += top > 50 ? 20 : 10) { const y = h - 16 * r - k / top * (h - 30 * r); g.fillRect(left, y, w - left, 1); }
+  g.fillStyle = C.faint;
+  sc.forEach((s, i) => { const bh = s / top * (h - 30 * r); g.fillRect(left + i * bw, h - 16 * r - bh, Math.max(1, bw - 0.5), bh); });
+  g.strokeStyle = C.rust; g.lineWidth = 2 * r; g.beginPath();
+  sc.forEach((s, i) => {
+    const win = sc.slice(Math.max(0, i - 19), i + 1), avg = win.reduce((a, b) => a + b, 0) / win.length;
+    const x = left + (i + 0.5) * bw, y = h - 16 * r - avg / top * (h - 30 * r);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  });
+  g.stroke();
+  g.fillStyle = C.muted; g.font = `600 ${10 * r}px JetBrains Mono, Consolas, monospace`; g.textAlign = "left";
+  g.fillText("APPLES PER GAME · 20-GAME AVERAGE", left, 11 * r);
+  g.textAlign = "right"; g.fillText(`${top}`, left - 6 * r, 20 * r); g.fillText("0", left - 6 * r, h - 16 * r);
+  g.textAlign = "right"; g.fillText(`game ${sc.length}`, w - 6 * r, h - 3 * r);
+}
+
+// ================================================================ network rendering
+const nc = $("net"), n = nc.getContext("2d");
+function drawNet(now) {
+  const w = Math.round(nc.clientWidth * dpr()), h = Math.round(nc.clientHeight * dpr());
+  if (nc.width !== w || nc.height !== h) { nc.width = w; nc.height = h; }
+  n.clearRect(0, 0, w, h);
+  const p = S.players.find(q => q.kind !== "human");
+  if (!p || !p.decision) return;
+  const d = p.decision, net = p.net, r = dpr();
+  const mono = (wt, sz) => `${wt} ${sz * r}px JetBrains Mono, Consolas, monospace`;
+  $("decision").textContent = (d.random ? "RANDOM · " : "") + ACTIONS[d.a].toUpperCase();
+  $("decisionLbl").textContent = d.random ? "EXPLORING" : "MOVE";
+
+  const isGrid = S.inputs === "grid";
+  const names = isGrid ? BASIC_NAMES : BASIC_NAMES.concat(S.inputs === "vision" ? VISION_NAMES : []);
+  const narrow = w < 560 * r, pad = 6 * r;
+  let inW, outW, gridSize, gx, gy, outX, outY;
+  if (!narrow) {
+    inW = Math.min(200 * r, w * 0.34); outW = Math.min(170 * r, w * 0.3);
+    gridSize = Math.min(w - inW - outW - 70 * r, h * 0.55, 220 * r);
+    gx = inW + (w - inW - outW - gridSize) / 2; gy = (h - gridSize) / 2;
+    outX = w - outW; outY = k => h / 2 + (k - 1) * Math.min(120 * r, h * 0.22);
+  } else {
+    inW = w * 0.5;
+    const colX = inW + 22 * r, colW = w - colX;
+    gridSize = Math.min(colW, 150 * r); gx = colX + (colW - gridSize) / 2; gy = 30 * r;
+    outW = colW; outX = colX;
+    const top0 = gy + gridSize + 70 * r, stp = Math.min(78 * r, (h - top0 - 40 * r) / 2);
+    outY = k => top0 + k * stp;
+  }
+  const cellG = gridSize / 8;
+  // input column: list rows, plus a 7 x 7 picture for grid inputs
+  const viewN = 2 * GRID_R + 1;
+  const viewSize = isGrid ? Math.min(inW - 10 * r, h * 0.36) : 0;
+  const rowH = Math.min(30 * r, (h - 2 * pad - (isGrid ? viewSize + 40 * r : 0)) / names.length);
+  const viewX = (inW - viewSize) / 2, viewY = pad + rowH * names.length + 30 * r, vc = viewSize / viewN;
+  const inputPos = i => i < names.length
+    ? [inW, pad + rowH * (i + 0.5)]
+    : [viewX + ((i - names.length) % viewN + 0.5) * vc, viewY + (Math.floor((i - names.length) / viewN) + 0.5) * vc];
+  const hidXY = j => [gx + (j % 8 + 0.5) * cellG, gy + (Math.floor(j / 8) + 0.5) * cellG];
+  const outPath = (hx, hy, k) => narrow
+    ? [[hx, hy], [hx, gy + gridSize + 34 * r + (hx - gx) * 0.08], [outX + outW / 2, gy + gridSize + 34 * r + (hx - gx) * 0.08], [outX + outW / 2, outY(k) - 31 * r]]
+    : [[hx, hy], [(gx + gridSize + outX) / 2, hy], [(gx + gridSize + outX) / 2, outY(k)], [outX, outY(k)]];
+
+  // strongest paths to the chosen move
+  const a = d.a, contrib = [];
+  for (let j = 0; j < net.nH; j++) if (d.h[j] > 0) contrib.push([j, d.h[j] * net.w2(j, a)]);
+  contrib.sort((x, y) => y[1] - x[1]);
+  const top = contrib.filter(c => c[1] > 0).slice(0, 6), topSet = new Set(top.map(c => c[0]));
+  n.lineWidth = 1.5 * r;
+  for (const [j, c] of top) {
+    let bi = -1, bv = 0;
+    for (let i = 0; i < d.x.length; i++) { const v = d.x[i] * net.w1(i, j); if (v > bv) { bv = v; bi = i; } }
+    const [hx, hy] = hidXY(j);
+    n.strokeStyle = `rgba(179,74,36,${Math.min(1, 0.35 + c / (top[0][1] || 1) * 0.65)})`;
+    if (bi >= 0) {
+      const [sx, sy] = inputPos(bi), mx = (inW + gx) / 2;
+      n.beginPath(); n.moveTo(sx, sy);
+      if (bi >= names.length) n.lineTo(inW + 4 * r, sy);
+      n.lineTo(mx, sy); n.lineTo(mx, hy); n.lineTo(hx, hy); n.stroke();
+    }
+    const op = outPath(hx, hy, a);
+    n.beginPath(); op.forEach((q, i) => i ? n.lineTo(q[0], q[1]) : n.moveTo(q[0], q[1])); n.stroke();
+  }
+  const t = (now / 900) % 1;
+  for (const [j] of top) {
+    const [hx, hy] = hidXY(j), q = alongPath(outPath(hx, hy, a), t);
+    n.fillStyle = C.rustDark; n.fillRect(Math.round(q[0] - 3 * r), Math.round(q[1] - 3 * r), 6 * r, 6 * r);
+  }
+
+  // input rows
+  n.textBaseline = "middle";
+  for (let i = 0; i < names.length; i++) {
+    const y = pad + rowH * (i + 0.5), v = d.x[i], on = v > 0.02, bh = rowH - 4 * r;
+    n.fillStyle = on ? C.rustSoft : C.card; roundRect(n, 0, y - bh / 2, inW, bh, 5 * r); n.fill();
+    n.strokeStyle = on ? C.faint : C.line; n.lineWidth = r; n.stroke();
+    n.fillStyle = on ? C.rust : C.line; n.fillRect(7 * r, y - 5 * r, 10 * r, 10 * r);
+    n.fillStyle = on ? C.ink : C.muted; n.font = mono(on ? 700 : 500, Math.min(12, rowH / r * 0.45));
+    n.textAlign = "left"; n.fillText(names[i], 24 * r, y);
+    if (names[i].startsWith("space")) { n.textAlign = "right"; n.fillStyle = on ? C.rust : C.muted; n.fillText(Math.round(v * 100) + "%", inW - 8 * r, y); }
+  }
+  if (isGrid) {
+    n.textAlign = "center"; n.fillStyle = C.ink; n.font = mono(700, 10.5);
+    n.fillText("7 × 7 VIEW · AHEAD ↑", viewX + viewSize / 2, viewY - 12 * r);
+    for (let c = 0; c < viewN * viewN; c++) {
+      const [cx, cy] = inputPos(names.length + c), v = d.x[names.length + c];
+      const centre = c === (viewN * viewN - 1) / 2;
+      n.fillStyle = centre ? C.rust : v ? C.ink : C.paper;
+      n.fillRect(cx - vc / 2 + r, cy - vc / 2 + r, vc - 2 * r, vc - 2 * r);
+    }
+  }
+
+  // hidden layer as 8 x 8 grid
+  const hMax = Math.max(1e-6, ...d.h);
+  n.fillStyle = C.ink; n.font = mono(700, 11); n.textAlign = "center";
+  n.fillText(narrow ? "HIDDEN · 64" : "HIDDEN · 64 NEURONS", gx + gridSize / 2, gy - 16 * r);
+  for (let j = 0; j < net.nH && j < 64; j++) {
+    const [cx, cy] = hidXY(j), s = cellG - 4 * r, v = d.h[j] / hMax;
+    n.fillStyle = C.paper; n.fillRect(cx - s / 2, cy - s / 2, s, s);
+    if (v > 0) { n.fillStyle = `rgba(179,74,36,${0.15 + 0.85 * v})`; n.fillRect(cx - s / 2, cy - s / 2, s, s); }
+    if (topSet.has(j)) { n.strokeStyle = C.ink; n.lineWidth = 2 * r; n.strokeRect(cx - s / 2 - r, cy - s / 2 - r, s + 2 * r, s + 2 * r); }
+  }
+  n.fillStyle = C.muted; n.font = mono(500, 10.5);
+  if (!narrow) n.fillText("max(0, x·W1 + b1)", gx + gridSize / 2, gy + gridSize + 18 * r);
+
+  // outputs
+  const qMin = Math.min(...d.q), qMax = Math.max(...d.q);
+  for (let k = 0; k < 3; k++) {
+    const y = outY(k), chosen = k === a, bh = (narrow ? 58 : 62) * r;
+    n.fillStyle = chosen ? C.rustSoft : C.card; roundRect(n, outX, y - bh / 2, outW, bh, 8 * r); n.fill();
+    n.strokeStyle = chosen ? C.rust : C.line; n.lineWidth = (chosen ? 2 : 1) * r; n.stroke();
+    n.textAlign = "right"; n.fillStyle = chosen ? C.rust : C.faint; n.font = mono(800, 26);
+    n.fillText(String(k + 1).padStart(2, "0"), outX + outW - 10 * r, y);
+    n.textAlign = "left"; n.fillStyle = C.ink; n.font = mono(800, 14); n.fillText(ACTIONS[k], outX + 12 * r, y - 13 * r);
+    n.fillStyle = C.muted; n.font = mono(500, 11); n.fillText(`Q = ${d.q[k].toFixed(1)}`, outX + 12 * r, y + 3 * r);
+    const bw = outW - 70 * r, f = qMax > qMin ? (d.q[k] - qMin) / (qMax - qMin) : 1;
+    n.fillStyle = C.line; n.fillRect(outX + 12 * r, y + 15 * r, bw, 5 * r);
+    n.fillStyle = chosen ? C.rust : C.faint;
+    for (let s = 0; s < Math.max(1, Math.round(f * 8)); s++) n.fillRect(outX + 12 * r + s * bw / 8, y + 15 * r, bw / 8 - 2 * r, 5 * r);
+  }
+  n.textAlign = "center"; n.fillStyle = C.ink; n.font = mono(700, 11);
+  if (!narrow) n.fillText("OUTPUT · Q-VALUES", outX + outW / 2, outY(0) - 52 * r);
+}
+function alongPath(pts, t) {
+  let total = 0; const seg = [];
+  for (let i = 1; i < pts.length; i++) { const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(l); total += l; }
+  let dist = t * total;
+  for (let i = 0; i < seg.length; i++) {
+    if (dist <= seg[i] || i === seg.length - 1) {
+      const f = seg[i] ? Math.min(1, dist / seg[i]) : 0;
+      return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f];
+    }
+    dist -= seg[i];
+  }
+  return pts[pts.length - 1];
+}
+function roundRect(c, x, y, w, h, rad) {
+  c.beginPath(); c.moveTo(x + rad, y); c.arcTo(x + w, y, x + w, y + h, rad); c.arcTo(x + w, y + h, x, y + h, rad);
+  c.arcTo(x, y + h, x, y, rad); c.arcTo(x, y, x + w, y, rad); c.closePath();
+}
+
+// ================================================================ main loop
+function frame(now) {
+  tick(now);
+  S.players.forEach(p => drawBoard(p, now));
+  drawNet(now); drawCurve();
+  requestAnimationFrame(frame);
+}
+if (!Object.keys(NETS).length) {
+  document.querySelector(".wrap").insertAdjacentHTML("beforeend",
+    '<p class="eyebrow" style="margin-top:20px">weights.js is missing: run python export_weights.py first.</p>');
+} else {
+  start();
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
