@@ -3,6 +3,8 @@
 A neural network written from scratch in NumPy learns to play Snake through Q-learning.
 No PyTorch or TensorFlow: the forward pass, loss, backprop and optimiser are all hand-written.
 
+**Live demo:** https://neural-snake-ten.vercel.app
+
 ## Run it
 
 Only NumPy is needed (Tkinter comes with Python on Windows). Run everything from this folder.
